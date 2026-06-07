@@ -1,0 +1,112 @@
+# ============================================================
+# Pipeline Configuration — E-Commerce Recommendation System
+# Databricks Lakehouse & MLflow Platform
+# ============================================================
+
+project:
+  name: "ecommerce-recommendation-lakehouse"
+  description: "End-to-end recommendation system predicting probability of purchase"
+
+# ----- Data Generation -----
+data_generation:
+  num_users: 5000
+  num_products: 1000
+  num_events: 500000                # 500K interaction events
+  purchase_rate: 0.03               # 3% of interactions are purchases
+  click_rate: 0.15                  # 15% of views become clicks
+  random_seed: 42
+  output_dir: "data/raw"
+  # Product catalog config
+  num_categories: 20
+  num_brands: 50
+  price_range: [5.0, 500.0]
+  # User config
+  age_groups: ["18-24", "25-34", "35-44", "45-54", "55+"]
+  regions: ["US-East", "US-West", "US-Central", "EU-West", "EU-East", "APAC"]
+
+# ----- Paths (Medallion Architecture) -----
+paths:
+  raw_events: "data/raw/events"
+  raw_products: "data/raw/products"
+  raw_users: "data/raw/users"
+  bronze: "data/bronze/events"
+  silver: "data/silver/events_enriched"
+  gold: "data/gold/feature_store"
+
+# ----- Spark Configuration -----
+spark:
+  app_name: "EcommerceRecommendationLakehouse"
+  master: "local[*]"
+  delta_extensions: "io.delta.sql.DeltaSparkSessionExtension"
+  delta_catalog: "org.apache.spark.sql.delta.catalog.DeltaCatalog"
+
+# ----- Feature Engineering -----
+features:
+  target_column: "purchased"
+  # User-level features
+  user_features:
+    - "total_views"
+    - "total_clicks"
+    - "total_purchases"
+    - "purchase_rate"
+    - "click_through_rate"
+    - "avg_session_length_mins"
+    - "days_since_signup"
+    - "favorite_category"
+    - "num_categories_browsed"
+    - "is_new_user"
+  # Product-level features
+  product_features:
+    - "product_view_count"
+    - "product_click_count"
+    - "product_purchase_count"
+    - "product_conversion_rate"
+    - "price"
+    - "price_rank_in_category"
+    - "category_popularity"
+    - "is_new_product"
+  # User-Product interaction features
+  interaction_features:
+    - "user_views_of_product"
+    - "user_clicks_on_product"
+    - "user_views_in_category"
+    - "user_purchases_in_category"
+    - "time_since_last_interaction_hrs"
+    - "interaction_count"
+
+# ----- MLflow Configuration -----
+mlflow:
+  tracking_uri: "mlruns"
+  experiment_name: "ecommerce-recommendation"
+  model_name: "purchase-probability-ranker"
+
+# ----- Model Training -----
+training:
+  test_size: 0.2
+  random_seed: 42
+  candidate_generation:
+    top_k_popular: 100              # Top popular items for candidates
+    category_affinity_k: 50        # Items from user's top categories
+  ranking_model:
+    xgboost:
+      n_estimators: [100, 200, 300]
+      max_depth: [4, 6, 8]
+      learning_rate: [0.01, 0.05, 0.1]
+      subsample: [0.8, 1.0]
+      colsample_bytree: [0.8, 1.0]
+      scale_pos_weight: "auto"     # Computed from class imbalance
+  evaluation:
+    k_values: [5, 10, 20]          # For Precision@K, Recall@K, NDCG@K
+
+# ----- Model Serving -----
+serving:
+  host: "127.0.0.1"
+  port: 5001
+  workers: 2
+
+# ----- Monitoring -----
+monitoring:
+  drift_threshold: 0.05            # p-value threshold (KS test)
+  num_inference_samples: 500
+  report_output: "data/monitoring"
+  baseline_sample_size: 5000

@@ -1,0 +1,16 @@
+# Databricks Lakehouse data files
+data/
+mlruns/
+*.pyc
+__pycache__/
+.ipynb_checkpoints/
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+.env
+.DS_Store
+derby.log
+metastore_db/
+spark-warehouse/
